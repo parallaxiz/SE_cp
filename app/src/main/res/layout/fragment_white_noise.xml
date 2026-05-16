@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="@color/bg_dark"
     android:orientation="vertical"
     android:padding="20dp"
     android:gravity="center_horizontal">
@@ -18,7 +18,7 @@
         android:foreground="?attr/selectableItemBackground"
         app:cardCornerRadius="25dp"
         app:cardElevation="4dp"
-        app:cardBackgroundColor="#F8F9FA">
+        app:cardBackgroundColor="@color/surface_card">
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -35,14 +35,14 @@
                 android:text="Ocean Waves"
                 android:textSize="16sp"
                 android:textStyle="bold"
-                android:textColor="#333333"/>
+                android:textColor="@color/text_high_emphasis"/>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text=" ▼"
                 android:textSize="12sp"
-                android:textColor="#888888"
+                android:textColor="@color/text_low_emphasis"
                 android:layout_marginStart="8dp"/>
         </LinearLayout>
     </androidx.cardview.widget.CardView>
@@ -73,7 +73,7 @@
                 android:text="0 dB"
                 android:textSize="42sp"
                 android:textStyle="bold"
-                android:textColor="#333333"/>
+                android:textColor="@color/text_high_emphasis"/>
 
             <TextView
                 android:id="@+id/txt_status"
@@ -81,7 +81,7 @@
                 android:layout_height="wrap_content"
                 android:text="Ready"
                 android:textSize="14sp"
-                android:textColor="#666666"
+                android:textColor="@color/text_medium_emphasis"
                 android:layout_marginTop="4dp"/>
         </LinearLayout>
     </FrameLayout>
@@ -103,7 +103,7 @@
             android:text="AUTO-STOP AT"
             android:textSize="12sp"
             android:letterSpacing="0.1"
-            android:textColor="#999999"/>
+            android:textColor="@color/text_low_emphasis"/>
 
         <TextView
             android:id="@+id/alarm_time_display"
@@ -112,7 +112,7 @@
             android:text="07:00 AM"
             android:textSize="32sp"
             android:textStyle="bold"
-            android:textColor="#6200EE"/>
+            android:textColor="@color/primary_purple"/>
     </LinearLayout>
 
     <LinearLayout
@@ -129,8 +129,8 @@
             android:layout_weight="1"
             android:layout_marginEnd="8dp"
             android:text="Play"
-            android:backgroundTint="#EEEEEE"
-            android:textColor="#333333"
+            android:backgroundTint="@color/surface_card"
+            android:textColor="@color/text_high_emphasis"
             app:cornerRadius="12dp"/>
 
         <Button
@@ -140,8 +140,8 @@
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:text="Smart 🛡️"
-            android:backgroundTint="#6200EE"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="@color/primary_purple"
+            android:textColor="@color/white"
             app:cornerRadius="12dp"/>
     </LinearLayout>
 

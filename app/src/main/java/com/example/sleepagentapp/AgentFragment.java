@@ -45,7 +45,7 @@ public class AgentFragment extends Fragment {
         chatRecycler.setAdapter(adapter);
 
         // Initial Greeting
-        adapter.addMessage("Hello! I'm SleepGuard. I see your latest data. How can I help?", false);
+        adapter.addMessage("Hello! I'm SleepGuard, your personal Sleep Architect. How can I help you optimize your rest today?", false);
 
         // 2. START PYTHON ENGINE
         if (!Python.isStarted()) {
@@ -90,31 +90,39 @@ public class AgentFragment extends Fragment {
                 PyObject builtins = py.getModule("builtins");
 
                 // --- THE FIX: MANUAL DICTIONARY CONSTRUCTION ---
-                // Instead of passing a Java Map, we create a pure Python Dictionary directly.
                 PyObject riskBundle = builtins.callAttr("dict");
 
-                // We use Python's "__setitem__" to safely put data inside.
-                // This guarantees the result is a Python Dict, not a Java HashMap.
                 riskBundle.callAttr("__setitem__", "remaining_caffeine_mg", caffeine);
                 riskBundle.callAttr("__setitem__", "sleep_debt_hours", sleepDebt);
                 riskBundle.callAttr("__setitem__", "noise_disruption_risk", noise);
                 riskBundle.callAttr("__setitem__", "melatonin_suppression_risk", light);
                 riskBundle.callAttr("__setitem__", "user_query", msg);
 
-                // C. CALL THE AGENT (Now passing a real Python Object)
+                // C. CALL THE AGENT
                 PyObject result = launcherModule.callAttr("run_agent_bridge", riskBundle);
 
                 // D. PROCESS RESPONSE
                 if (result != null) {
+                    PyObject chatResponseObj = result.callAttr("get", "chat_response");
+                    
+                    if (chatResponseObj != null) {
+                        replyText = chatResponseObj.toString();
+                    } else {
+                        // Fallback to legacy fields if chat_response is missing
+                        PyObject actionObj = result.callAttr("get", "action");
+                        PyObject reasonObj = result.callAttr("get", "reasoning_summary");
+                        String action = (actionObj != null) ? actionObj.toString() : "Analyzing...";
+                        String reason = (reasonObj != null) ? reasonObj.toString() : "";
+                        replyText = "Action: " + action + "\n\n" + reason;
+                    }
+
+                    // Handle background logic if the AI recommended an action
                     PyObject actionObj = result.callAttr("get", "action");
-                    PyObject reasonObj = result.callAttr("get", "reasoning_summary");
-
-                    String action = (actionObj != null) ? actionObj.toString() : "Analyzing...";
-                    String reason = (reasonObj != null) ? reasonObj.toString() : "";
-
-                    replyText = "Action: " + action + "\n\n" + reason;
+                    if (actionObj != null && "ADJUST_ALARM".equals(actionObj.toString())) {
+                        prefs.edit().putBoolean("is_shifted_needed", true).apply();
+                    }
                 } else {
-                    replyText = "The agent returned no data.";
+                    replyText = "I'm sorry, I'm having trouble connecting to my sleep knowledge base.";
                 }
 
             } catch (Exception e) {

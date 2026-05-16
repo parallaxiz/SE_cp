@@ -4,106 +4,98 @@ import requests
 from typing import Dict, Any
 
 # =========================
-# 🔐 CONFIGURATION
+# 🔑 CONFIGURATION
 # =========================
-# We use standard HTTP requests to avoid Android crashes
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={GEMINI_API_KEY}"
-HEADERS = {"Content-Type": "application/json"}
+# Note: It is best practice to use environment variables for API keys.
+# Ensure the required API key is set in your .env or system environment.
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "your_fallback_key_here")
+URL = "https://api.groq.com/openai/v1/chat/completions"
+HEADERS = {
+    "Authorization": f"Bearer {GROQ_API_KEY}",
+    "Content-Type": "application/json"
+}
 
-# =========================
-# 🧠 TEAMMATE'S LOGIC (ADAPTED)
-# =========================
-
-def rule_fallback(risk: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Safety net: If internet fails, use these hard-coded science rules.
-    (From your teammate's code)
-    """
-    # High blue light OR High sleep debt
-    if risk.get("melatonin_suppression_risk", 0) > 1.5 or risk.get("sleep_debt_hours", 0) > 2:
-        return {
-            "action": "DIGITAL_WIND_DOWN",
-            "urgency": "MEDIUM",
-            "value": None,
-            "notification_message": "High blue-light detected. Time to disconnect.",
-            "confidence": 0.6,
-            "reasoning_summary": "Rule-based safety trigger for melatonin protection."
-        }
-
-    # High Caffeine (Added this rule for your specific demo)
-    if risk.get("remaining_caffeine_mg", 0) > 350:
-         return {
-            "action": "ADJUST_ALARM",
-            "urgency": "HIGH",
-            "value": "30",
-            "notification_message": "High caffeine detected. Extending sleep schedule.",
-            "confidence": 0.9,
-            "reasoning_summary": "Caffeine half-life requires extended recovery time."
-        }
-
+def rule_fallback(risk: Dict[str, Any], error_message: str = None) -> Dict[str, Any]:
+    """Provides a safe fallback response if the LLM API fails."""
+    reasoning = f"API Error Fallback for telemetry: {json.dumps(risk)}"
+    if error_message:
+        reasoning += f" - Specific Error: {error_message}"
     return {
+        "chat_response": (
+            "404 Error \n"
+            "API key limit exhausted : Please try again later"
+        ),
         "action": "NONE",
         "urgency": "LOW",
         "value": None,
-        "notification_message": "Conditions optimal for sleep.",
+        "notification_message": "Offline mode active.",
         "confidence": 1.0,
-        "reasoning_summary": "No critical thresholds breached."
+        "reasoning_summary": reasoning
     }
 
 def call_sleep_agent(risk_bundle: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Sends the calculated risks to Gemini to get a smart decision.
+    Calls the LLM (Groq) using action_planner.txt for prompt instructions.
+
+    Args:
+        risk_bundle: Dictionary containing user_query and telemetry data.
     """
-    # 1. THE TEAMMATE'S PROMPT
-    prompt = f"""
-    You are a Sleep Architect Agent. Analyze these risks and return ONE action.
+    user_query = risk_bundle.get("user_query", "Check my sleep status.")
 
-    DATA CONTEXT:
-    - Caffeine > 300mg is High Risk.
-    - Sleep Debt > 2 hours is Critical.
-    - Blue Light (Melatonin Risk) > 5 is High.
-
-    USER RISKS: {json.dumps(risk_bundle)}
-
-    Return ONLY valid JSON matching this schema:
-    {{
-      "action": "ADJUST_ALARM | DIGITAL_WIND_DOWN | PLAY_WHITE_NOISE | NONE",
-      "urgency": "LOW | MEDIUM | HIGH",
-      "value": "string or null",
-      "notification_message": "string",
-      "confidence": float,
-      "reasoning_summary": "string"
-    }}
-    """
-
-    # 2. ANDROID-SAFE API CALL
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
-    }
-
+    # 1. Load the action planner instructions safely
     try:
-        if not GEMINI_API_KEY:
-            raise ValueError("API Key missing")
+        # Using absolute path logic to ensure 'prompts' folder is found correctly
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        planner_path = os.path.join(base_dir, 'prompts', 'action_planner.txt')
 
-        response = requests.post(URL, headers=HEADERS, json=payload, timeout=10)
-        response.raise_for_status()
-
-        # 3. PARSE RESPONSE
-        result_json = response.json()
-        raw_text = result_json["candidates"][0]["content"]["parts"][0]["text"]
-
-        # Clean up any Markdown formatting
-        if "```" in raw_text:
-            raw_text = raw_text.replace("```json", "").replace("```", "").strip()
-
-        decision = json.loads(raw_text)
-        decision["_source"] = "LLM"
-        return decision
+        if os.path.exists(planner_path):
+            with open(planner_path, 'r', encoding='utf-8') as f:
+                planner_instructions = f.read()
+        else:
+            planner_instructions = "You are a sleep expert. Analyze telemetry and answer the user."
 
     except Exception as e:
-        print(f"⚠️ Agent Error: {e}")
-        fb = rule_fallback(risk_bundle)
+        print(f"Error loading planner file: {e}")
+        planner_instructions = "You are a sleep expert. Answer the user's question."
+
+    # 2. Prepare the system content including telemetry as context
+    system_content = (
+        f"{planner_instructions}\n\n"
+        f"CURRENT TELEMETRY CONTEXT: {json.dumps(risk_bundle)}"
+    )
+
+    # 3. Construct the API Payload
+    payload = {
+        "model": "llama3-8b-8192",
+        "messages": [
+            {
+                "role": "system",
+                "content": system_content
+            },
+            {
+                "role": "user",
+                "content": user_query
+            }
+        ],
+        "response_format": {"type": "json_object"},
+        "temperature": 0.85
+    }
+
+    # 4. Execute the Request
+    try:
+        # Added a timeout to prevent the app from hanging indefinitely
+        response = requests.post(URL, headers=HEADERS, json=payload, timeout=12)
+        response.raise_for_status()
+
+        result_json = response.json()
+        raw_text = result_json["choices"][0]["message"]["content"]
+
+        decision = json.loads(raw_text)
+        decision["_source"] = "GROQ_LLM"
+        return decision
+
+    except (requests.exceptions.RequestException, json.JSONDecodeError, KeyError) as e:
+        print(f"⚠️ Agentic Brain Error: {e}")
+        fb = rule_fallback(risk_bundle, error_message=str(e))
         fb["_source"] = "RULE_FALLBACK"
         return fb

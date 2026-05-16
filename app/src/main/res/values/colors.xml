@@ -2,4 +2,24 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Sleep Theme Colors -->
+    <color name="primary_deep">#1A1A2E</color>
+    <color name="primary_purple">#6C63FF</color>
+    <color name="secondary_teal">#03DAC5</color>
+    <color name="accent_orange">#FF9F43</color>
+    
+    <!-- Backgrounds -->
+    <color name="bg_dark">#0F0F1E</color>
+    <color name="surface_card">#1E1E2E</color>
+    
+    <!-- Text Colors -->
+    <color name="text_high_emphasis">#FFFFFF</color>
+    <color name="text_medium_emphasis">#B0B0B0</color>
+    <color name="text_low_emphasis">#757575</color>
+    
+    <!-- System/Utility -->
+    <color name="error_red">#FF5252</color>
+    <color name="success_green">#4CAF50</color>
+    <color name="divider">#2C2C3C</color>
 </resources>

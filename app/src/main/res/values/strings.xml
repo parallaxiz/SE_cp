@@ -1,5 +1,42 @@
 <resources>
     <string name="app_name">SleepAgentApp</string>
-    <!-- TODO: Remove or change this placeholder text -->
     <string name="hello_blank_fragment">Hello blank fragment</string>
+
+    <string-array name="task_categories">
+        <item>General</item>
+        <item>Sleep</item>
+        <item>Work</item>
+        <item>Health</item>
+        <item>Social</item>
+    </string-array>
+
+    <string name="profile_name_hint">Enter Name</string>
+    <string name="profile_default_name">Sleep Voyager</string>
+    <string name="profile_level_pro">SleepGuard Level: Pro</string>
+    <string name="profile_goals_title">MY SLEEP GOALS</string>
+    <string name="profile_bedtime_label">Target Bedtime</string>
+    <string name="profile_bedtime_default">11:00 PM</string>
+    <string name="profile_duration_label">Sleep Duration</string>
+    <string name="profile_duration_default">8.0 hours</string>
+    <string name="profile_stats_title">LIFETIME ANALYTICS</string>
+    <string name="profile_avg_debt_label">Avg. Debt</string>
+    <string name="profile_avg_debt_default">1.2h</string>
+    <string name="profile_caffeine_limit_label">Caffeine Limit</string>
+    <string name="profile_caffeine_limit_default">200mg</string>
+    <string name="profile_save_btn">SAVE PROFILE</string>
+    <string name="profile_version_footer">v1.0.4 - SleepGuard Engine Active</string>
+    <string name="profile_avatar_desc">Profile avatar image</string>
+
+    <string name="profile_consistency_label">Consistency</string>
+    <string name="profile_deep_sleep_label">Deep Sleep</string>
+    <string name="profile_nights_tracked_label">Nights Tracked</string>
+    <string name="profile_optimal_wake_label">Optimal Wake</string>
+    
+    <string name="profile_weekly_trends">WEEKLY SLEEP TRENDS</string>
+    <string name="profile_sleep_quality_graph">Sleep Quality (Last 7 Days)</string>
+    <string name="profile_caffeine_graph">Caffeine Intake (Last 7 Days)</string>
+    <string name="profile_placeholder_percent">0%</string>
+    <string name="profile_placeholder_hours">0.0h</string>
+    <string name="profile_placeholder_count">0</string>
+    <string name="profile_placeholder_time">12:00 AM</string>
 </resources>

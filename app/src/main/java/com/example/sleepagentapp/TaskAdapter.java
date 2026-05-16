@@ -7,18 +7,26 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import java.util.List;
 
 public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.ViewHolder> {
     private List<Task> tasks;
+    private OnTaskLongClickListener longClickListener;
 
-    public TaskAdapter(List<Task> tasks) { this.tasks = tasks; }
+    public interface OnTaskLongClickListener {
+        void onTaskLongClick(int position);
+    }
+
+    public TaskAdapter(List<Task> tasks, OnTaskLongClickListener listener) {
+        this.tasks = tasks;
+        this.longClickListener = listener;
+    }
 
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        // Using a standard two-line layout for clarity
         View v = LayoutInflater.from(parent.getContext()).inflate(android.R.layout.simple_list_item_2, parent, false);
         return new ViewHolder(v);
     }
@@ -27,16 +35,25 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.ViewHolder> {
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Task task = tasks.get(position);
 
-        // Fix for faint text: Set to solid black and medium size
         holder.text1.setText(task.time + " — " + task.name);
-        holder.text1.setTextColor(Color.BLACK);
+        holder.text1.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.text_high_emphasis));
         holder.text1.setTypeface(null, Typeface.BOLD);
         holder.text1.setTextSize(18f);
 
-        // Subtext showing the category and autonomous adjustment status
         String info = "Category: " + task.category + (task.isAffectedByCaffeine ? " (⚡ Adjusted by Agent)" : "");
         holder.text2.setText(info);
-        holder.text2.setTextColor(task.isAffectedByCaffeine ? Color.parseColor("#6200EE") : Color.DKGRAY);
+        if (task.isAffectedByCaffeine) {
+            holder.text2.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.primary_purple));
+        } else {
+            holder.text2.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.text_medium_emphasis));
+        }
+
+        holder.itemView.setOnLongClickListener(v -> {
+            if (longClickListener != null) {
+                longClickListener.onTaskLongClick(position);
+            }
+            return true;
+        });
     }
 
     @Override

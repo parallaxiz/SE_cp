@@ -22,6 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.cardview.widget.CardView;
 import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.io.File;
@@ -32,22 +33,22 @@ import java.util.Locale;
 
 public class WhiteNoiseFragment extends Fragment {
 
+    public static WhiteNoiseFragment instance; // Singleton for agent interaction
     private MediaPlayer mediaPlayer;
     private MediaRecorder mediaRecorder;
     private AudioManager audioManager;
-    private Handler handler = new Handler(Looper.getMainLooper());
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     // STATE
     private boolean isPlaying = false;
     private boolean isSmartMode = false;
-    private Calendar alarmTime = Calendar.getInstance();
+    private final Calendar alarmTime = Calendar.getInstance();
     private boolean isAlarmSet = false;
 
     // UI Elements
     private Button btnManual, btnSmart;
     private TextView txtDecibel, txtStatus, txtSoundName, txtAlarmTime;
     private CardView soundCapsule;
-    private View alarmContainer;
     private BlobView blobView;
     private BottomNavigationView bottomNav;
 
@@ -57,13 +58,14 @@ public class WhiteNoiseFragment extends Fragment {
         int resId;
         SoundOption(String name, int resId) { this.name = name; this.resId = resId; }
     }
-    private List<SoundOption> soundList = new ArrayList<>();
+    private final List<SoundOption> soundList = new ArrayList<>();
     private SoundOption currentSound = null;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_white_noise, container, false);
+        instance = this;
 
         // Bind UI
         btnManual = view.findViewById(R.id.btn_manual_play);
@@ -74,14 +76,17 @@ public class WhiteNoiseFragment extends Fragment {
         soundCapsule = view.findViewById(R.id.sound_capsule);
         blobView = view.findViewById(R.id.windy_globe);
         txtAlarmTime = view.findViewById(R.id.alarm_time_display);
-        alarmContainer = view.findViewById(R.id.alarm_container);
+        View alarmContainer = view.findViewById(R.id.alarm_container);
 
         // Target Bottom Nav specifically from Activity_Main
         if (getActivity() != null) {
             bottomNav = getActivity().findViewById(R.id.bottom_navigation);
         }
 
-        audioManager = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        Context context = getContext();
+        if (context != null) {
+            audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        }
 
         // Default Alarm (7 AM)
         alarmTime.set(Calendar.HOUR_OF_DAY, 7);
@@ -90,14 +95,22 @@ public class WhiteNoiseFragment extends Fragment {
         loadSounds();
         if (!soundList.isEmpty()) {
             currentSound = soundList.get(0);
-            txtSoundName.setText(currentSound.name);
+            if (txtSoundName != null) txtSoundName.setText(currentSound.name);
         }
 
         // Listeners
-        soundCapsule.setOnClickListener(v -> showSoundMenu());
-        alarmContainer.setOnClickListener(v -> showTimePicker());
-        btnManual.setOnClickListener(v -> toggleManualPlay());
-        btnSmart.setOnClickListener(v -> toggleSmartPlay());
+        if (soundCapsule != null) {
+            soundCapsule.setOnClickListener(v -> showSoundMenu());
+        }
+        if (alarmContainer != null) {
+            alarmContainer.setOnClickListener(v -> showTimePicker());
+        }
+        if (btnManual != null) {
+            btnManual.setOnClickListener(v -> toggleManualPlay());
+        }
+        if (btnSmart != null) {
+            btnSmart.setOnClickListener(v -> toggleSmartPlay());
+        }
 
         return view;
     }
@@ -142,7 +155,7 @@ public class WhiteNoiseFragment extends Fragment {
             stopAll();
             isSmartMode = false;
             startPlayback();
-            txtStatus.setText("Playing Manually");
+            if (txtStatus != null) txtStatus.setText("Playing Manually");
             updateButtons();
             enterSleepMode();
         }
@@ -153,7 +166,8 @@ public class WhiteNoiseFragment extends Fragment {
             stopAll();
         } else {
             stopAll();
-            if (ActivityCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Context context = getContext();
+            if (context != null && ActivityCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 101);
             } else {
                 startSmartMode();
@@ -161,7 +175,7 @@ public class WhiteNoiseFragment extends Fragment {
         }
     }
 
-    private void startSmartMode() {
+    public void startSmartMode() {
         isSmartMode = true;
         startPlayback();
         startMicListener();
@@ -169,14 +183,21 @@ public class WhiteNoiseFragment extends Fragment {
         enterSleepMode();
     }
 
+    public boolean isSmartModeActive() {
+        return isSmartMode && isPlaying;
+    }
+
     private void startPlayback() {
         try {
-            if (mediaPlayer == null) {
-                mediaPlayer = MediaPlayer.create(getContext(), currentSound.resId);
+            Context context = getContext();
+            if (mediaPlayer == null && context != null && currentSound != null) {
+                mediaPlayer = MediaPlayer.create(context, currentSound.resId);
                 mediaPlayer.setLooping(true);
             }
-            mediaPlayer.start();
-            isPlaying = true;
+            if (mediaPlayer != null) {
+                mediaPlayer.start();
+                isPlaying = true;
+            }
         } catch (Exception e) {}
     }
 
@@ -190,8 +211,8 @@ public class WhiteNoiseFragment extends Fragment {
             stopMicListener();
             isPlaying = false;
             isSmartMode = false;
-            txtStatus.setText("Ready");
-            txtDecibel.setText("0 dB");
+            if (txtStatus != null) txtStatus.setText("Ready");
+            if (txtDecibel != null) txtDecibel.setText("0 dB");
 
             if(blobView != null) {
                 blobView.animate().scaleX(1.0f).scaleY(1.0f).setDuration(300).start();
@@ -202,18 +223,33 @@ public class WhiteNoiseFragment extends Fragment {
     }
 
     private void updateButtons() {
+        Context context = getContext();
+        if (context == null) return;
+
         if (!isPlaying) {
-            btnManual.setText("Play");
-            btnManual.setBackgroundColor(0xFFEEEEEE);
-            btnSmart.setText("Smart 🛡️");
-            btnSmart.setBackgroundColor(0xFF6200EE);
+            if (btnManual != null) {
+                btnManual.setText("Play");
+                btnManual.setBackgroundColor(ContextCompat.getColor(context, R.color.surface_card));
+                btnManual.setTextColor(ContextCompat.getColor(context, R.color.text_high_emphasis));
+            }
+            if (btnSmart != null) {
+                btnSmart.setText("Smart \uD83D\uDEE1\uFE0F");
+                btnSmart.setBackgroundColor(ContextCompat.getColor(context, R.color.primary_purple));
+                btnSmart.setTextColor(ContextCompat.getColor(context, R.color.white));
+            }
         } else {
             if (isSmartMode) {
-                btnSmart.setText("STOP");
-                btnSmart.setBackgroundColor(0xFFFF5252);
+                if (btnSmart != null) {
+                    btnSmart.setText("STOP");
+                    btnSmart.setBackgroundColor(ContextCompat.getColor(context, R.color.error_red));
+                    btnSmart.setTextColor(ContextCompat.getColor(context, R.color.white));
+                }
             } else {
-                btnManual.setText("STOP");
-                btnManual.setBackgroundColor(0xFFFF5252);
+                if (btnManual != null) {
+                    btnManual.setText("STOP");
+                    btnManual.setBackgroundColor(ContextCompat.getColor(context, R.color.error_red));
+                    btnManual.setTextColor(ContextCompat.getColor(context, R.color.white));
+                }
             }
         }
     }
@@ -226,9 +262,10 @@ public class WhiteNoiseFragment extends Fragment {
     }
 
     private void startMicListener() {
-        if (mediaRecorder == null) {
+        Context context = getContext();
+        if (mediaRecorder == null && context != null) {
             try {
-                File tempFile = File.createTempFile("noise_tmp", ".3gp", getContext().getCacheDir());
+                File tempFile = File.createTempFile("noise_tmp", ".3gp", context.getCacheDir());
                 mediaRecorder = new MediaRecorder();
                 // VOICE_COMMUNICATION enables Echo Cancellation
                 mediaRecorder.setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION);
@@ -238,7 +275,7 @@ public class WhiteNoiseFragment extends Fragment {
                 mediaRecorder.prepare();
                 mediaRecorder.start();
             } catch (Exception e) {
-                txtStatus.setText("Mic unavailable");
+                if (txtStatus != null) txtStatus.setText("Mic unavailable");
             }
         }
         handler.post(smartLoop);
@@ -252,7 +289,7 @@ public class WhiteNoiseFragment extends Fragment {
         }
     }
 
-    private Runnable smartLoop = new Runnable() {
+    private final Runnable smartLoop = new Runnable() {
         @Override
         public void run() {
             if (!isPlaying || !isSmartMode) return;
@@ -260,13 +297,16 @@ public class WhiteNoiseFragment extends Fragment {
             // Alarm Check
             if (isAlarmSet && Calendar.getInstance().after(alarmTime)) {
                 stopAll();
-                Toast.makeText(getContext(), "⏰ Waking up...", Toast.LENGTH_LONG).show();
+                Context context = getContext();
+                if (context != null) {
+                    Toast.makeText(context, "\u23F0 Waking up...", Toast.LENGTH_LONG).show();
+                }
                 isAlarmSet = false;
                 return;
             }
 
             // Adaptive Logic (Gradual Fade)
-            if (mediaRecorder != null) {
+            if (mediaRecorder != null && audioManager != null) {
                 try {
                     double amplitude = mediaRecorder.getMaxAmplitude();
                     if (amplitude > 0) {
@@ -283,8 +323,8 @@ public class WhiteNoiseFragment extends Fragment {
                         if (currentVol < target) audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, currentVol + 1, 0);
                         else if (currentVol > target) audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, currentVol - 1, 0);
 
-                        txtDecibel.setText(String.format("%.0f dB", db));
-                        txtStatus.setText(db > 60 ? "🛡️ Blocking" : "🌙 Masking");
+                        if (txtDecibel != null) txtDecibel.setText(String.format(Locale.getDefault(), "%.0f dB", db));
+                        if (txtStatus != null) txtStatus.setText(db > 60 ? "\uD83D\uDEE1\uFE0F Blocking" : "\uD83C\uDF19 Masking");
 
                         if(blobView != null) {
                             float scale = 1.0f + (float)(db / 150.0);
@@ -306,11 +346,13 @@ public class WhiteNoiseFragment extends Fragment {
     }
 
     private void showSoundMenu() {
-        PopupMenu popup = new PopupMenu(getContext(), soundCapsule);
+        Context context = getContext();
+        if (context == null) return;
+        PopupMenu popup = new PopupMenu(context, soundCapsule);
         for (int i = 0; i < soundList.size(); i++) popup.getMenu().add(0, i, i, soundList.get(i).name);
         popup.setOnMenuItemClickListener(item -> {
             currentSound = soundList.get(item.getItemId());
-            txtSoundName.setText(currentSound.name);
+            if (txtSoundName != null) txtSoundName.setText(currentSound.name);
             if (isPlaying) { stopAll(); if(isSmartMode) startSmartMode(); else toggleManualPlay(); }
             return true;
         });
@@ -318,16 +360,26 @@ public class WhiteNoiseFragment extends Fragment {
     }
 
     private void showTimePicker() {
+        Context context = getContext();
+        if (context == null) return;
         Calendar now = Calendar.getInstance();
-        new TimePickerDialog(getContext(), (view, h, m) -> {
+        new TimePickerDialog(context, (view, h, m) -> {
             alarmTime.set(Calendar.HOUR_OF_DAY, h);
             alarmTime.set(Calendar.MINUTE, m);
             if (alarmTime.before(now)) alarmTime.add(Calendar.DAY_OF_YEAR, 1);
             String amPm = (h >= 12) ? "PM" : "AM";
             int h12 = (h > 12) ? h - 12 : (h == 0 ? 12 : h);
-            txtAlarmTime.setText(String.format(Locale.getDefault(), "%02d:%02d %s", h12, m, amPm));
+            if (txtAlarmTime != null) {
+                txtAlarmTime.setText(String.format(Locale.getDefault(), "%02d:%02d %s", h12, m, amPm));
+            }
             isAlarmSet = true;
         }, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), false).show();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        instance = null;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.example.sleepagentapp;
 
+import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -10,12 +11,14 @@ import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ListView;
+import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.cardview.widget.CardView;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -23,12 +26,12 @@ import java.util.Locale;
 
 public class ScheduleFragment extends Fragment {
 
-    private ListView listView;
-    private ArrayAdapter<String> adapter;
+    private RecyclerView recyclerView;
+    private TaskAdapter adapter;
     private static List<Task> myTasks = new ArrayList<>();
-    private List<String> displayList = new ArrayList<>();
 
     private EditText etName, etTime;
+    private Spinner spinnerCategory;
     private CardView alertCard;
     public static ScheduleFragment instance;
     private static boolean isShifted = false;
@@ -39,10 +42,11 @@ public class ScheduleFragment extends Fragment {
         View view = inflater.inflate(R.layout.fragment_schedule, container, false);
         instance = this;
 
-        listView = view.findViewById(R.id.list_tasks);
+        recyclerView = view.findViewById(R.id.recycler_tasks);
         alertCard = view.findViewById(R.id.card_alert);
         etName = view.findViewById(R.id.edit_task_name);
         etTime = view.findViewById(R.id.edit_task_time);
+        spinnerCategory = view.findViewById(R.id.spinner_category);
         Button btnAdd = view.findViewById(R.id.btn_add_task);
 
         etTime.setFocusable(false);
@@ -50,12 +54,17 @@ public class ScheduleFragment extends Fragment {
 
         btnAdd.setOnClickListener(v -> addTask());
 
-        listView.setOnItemLongClickListener((parent, v, position, id) -> {
-            myTasks.remove(position);
-            refreshList();
-            Toast.makeText(getContext(), "Task Removed", Toast.LENGTH_SHORT).show();
-            return true;
-        });
+        adapter = new TaskAdapter(myTasks, position -> showDeleteDialog(position));
+        recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
+        recyclerView.setAdapter(adapter);
+
+        // Add some default tasks if list is empty
+        if (myTasks.isEmpty()) {
+            myTasks.add(new Task("Wake Up", "07:00", "Sleep"));
+            myTasks.add(new Task("Gym", "08:00", "Health"));
+            myTasks.add(new Task("Work", "09:00", "Work"));
+            myTasks.add(new Task("Sleep", "23:00", "Sleep"));
+        }
 
         return view;
     }
@@ -63,83 +72,69 @@ public class ScheduleFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-
-        // --- LOGIC FIX: Check SharedPreferences to see if Agent actually wants a shift ---
-        if (getContext() != null) {
-            SharedPreferences prefs = getContext().getSharedPreferences("SleepData", Context.MODE_PRIVATE);
-            boolean mustShift = prefs.getBoolean("is_shifted_needed", false);
-
-            if (mustShift) {
-                triggerHighCaffeineShift();
-            } else {
-                triggerReset(); // Ensure we are NOT shifted if caffeine is 0 or low
-            }
-        }
-        refreshList();
+        checkPersistentShift();
     }
 
     private void showTimePicker() {
         Calendar c = Calendar.getInstance();
-        new TimePickerDialog(getContext(), (view, hour, min) -> {
+        new TimePickerDialog(getContext(), (v, hour, min) -> {
             etTime.setText(String.format(Locale.getDefault(), "%02d:%02d", hour, min));
         }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show();
     }
 
     private void addTask() {
-        String name = etName.getText().toString();
-        String time = etTime.getText().toString();
+        String name = etName.getText().toString().trim();
+        String time = etTime.getText().toString().trim();
+        String category = spinnerCategory.getSelectedItem().toString();
+        
         if(!name.isEmpty() && !time.isEmpty()) {
-            // Intelligent categorization
-            String category = (name.toLowerCase().contains("wake") || name.toLowerCase().contains("sleep")) ? "Sleep" : "General";
             Task t = new Task(name, time, category);
 
-            // If the agent has shifted the schedule, apply it to new "Sleep" tasks instantly
             if (isShifted && category.equals("Sleep")) {
                 shiftTask(t);
             }
 
             myTasks.add(t);
-            refreshList();
+            adapter.notifyItemInserted(myTasks.size() - 1);
             etName.setText(""); etTime.setText("");
+        } else {
+            Toast.makeText(getContext(), "Please enter both name and time", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void refreshList() {
-        if (getContext() == null) return;
-        displayList.clear();
-        for (Task t : myTasks) {
-            String status = t.isAffectedByCaffeine ? " [⚡ Agent Adjusted]" : "";
-            displayList.add(t.time + " - " + t.name + status);
-        }
-
-        // --- UI FIX: Use simple_list_item_1 for high-contrast BOLD BLACK text ---
-        if (adapter == null) {
-            adapter = new ArrayAdapter<>(getContext(), android.R.layout.simple_list_item_1, displayList);
-            listView.setAdapter(adapter);
-        } else {
-            adapter.notifyDataSetChanged();
-        }
+    private void showDeleteDialog(int position) {
+        new AlertDialog.Builder(getContext())
+                .setTitle("Delete Task")
+                .setMessage("Are you sure you want to delete this task?")
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    myTasks.remove(position);
+                    adapter.notifyItemRemoved(position);
+                    adapter.notifyItemRangeChanged(position, myTasks.size());
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     public void triggerReset() {
         isShifted = false;
         if (alertCard != null) alertCard.setVisibility(View.GONE);
-        // Note: Reverting existing tasks requires storing original times.
-        // For the demo, this ensures new tasks and future shifts stay accurate.
-        refreshList();
+        for (Task t : myTasks) {
+            t.time = t.originalTime;
+            t.isAffectedByCaffeine = false;
+        }
+        if (adapter != null) adapter.notifyDataSetChanged();
     }
 
     public void triggerHighCaffeineShift() {
         if (!isShifted) {
             for (Task t : myTasks) {
-                // Targeted logic: Only shift Sleep/Wake tasks
                 if ("Sleep".equals(t.category) && !t.isAffectedByCaffeine) {
                     shiftTask(t);
                 }
             }
             isShifted = true;
             if (alertCard != null) alertCard.setVisibility(View.VISIBLE);
-            refreshList();
+            if (adapter != null) adapter.notifyDataSetChanged();
         }
     }
 
@@ -148,18 +143,32 @@ public class ScheduleFragment extends Fragment {
             String[] parts = t.time.split(":");
             int h = Integer.parseInt(parts[0].trim());
             int m = Integer.parseInt(parts[1].trim()) + 30;
-            if (m >= 60) { m -= 60; h++; }
+            if (m >= 60) {
+                m -= 60;
+                h = (h + 1) % 24;
+            }
             t.time = String.format(Locale.getDefault(), "%02d:%02d", h, m);
             t.isAffectedByCaffeine = true;
-        } catch (Exception e) {}
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void checkPersistentShift() {
         if (getContext() != null) {
             SharedPreferences prefs = getContext().getSharedPreferences("SleepData", Context.MODE_PRIVATE);
-            if (prefs.getBoolean("is_shifted_needed", false)) {
+            boolean mustShift = prefs.getBoolean("is_shifted_needed", false);
+            if (mustShift) {
                 triggerHighCaffeineShift();
+            } else {
+                triggerReset();
             }
         }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        instance = null;
     }
 }

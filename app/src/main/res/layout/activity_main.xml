@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F8F9FA"
+    android:background="@color/bg_dark"
     tools:context=".MainActivity">
 
     <LinearLayout
@@ -12,18 +12,17 @@
         android:layout_width="match_parent"
         android:layout_height="80dp"
         android:layout_alignParentTop="true"
-        android:background="#FFFFFF"
+        android:background="@color/bg_dark"
         android:orientation="horizontal"
         android:gravity="bottom"
         android:paddingBottom="15dp"
-        android:paddingStart="24dp"
-        android:elevation="4dp">
+        android:paddingStart="24dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Sleep Agent"
-            android:textColor="#333333"
+            android:textColor="@color/text_high_emphasis"
             android:textSize="22sp"
             android:textStyle="bold"
             android:fontFamily="sans-serif-medium"/>
@@ -36,9 +35,9 @@
         android:layout_height="wrap_content"
         android:layout_below="@id/app_top_bar"
         android:layout_margin="16dp"
-        app:cardCornerRadius="30dp"
-        app:cardElevation="2dp"
-        app:cardBackgroundColor="#FFFFFF">
+        app:cardCornerRadius="20dp"
+        app:cardElevation="0dp"
+        app:cardBackgroundColor="@color/surface_card">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -54,7 +53,7 @@
                 android:text="Sleep Session"
                 android:textSize="18sp"
                 android:textStyle="bold"
-                android:textColor="#333333"
+                android:textColor="@color/text_high_emphasis"
                 android:paddingStart="16dp"/>
 
             <ImageView
@@ -63,7 +62,7 @@
                 android:layout_height="40dp"
                 android:src="@android:drawable/ic_media_play"
                 android:background="@drawable/circle_bg"
-                app:tint="#6200EE"
+                app:tint="@color/primary_purple"
                 android:padding="5dp"
                 android:clickable="true"
                 android:focusable="true"/>
@@ -83,7 +82,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
-        android:background="#FFFFFF"
+        android:background="@color/surface_card"
+        app:itemIconTint="@color/primary_purple"
+        app:itemTextColor="@color/text_medium_emphasis"
+        app:backgroundTint="@color/surface_card"
         app:elevation="16dp"
         app:menu="@menu/bottom_nav_menu"
         app:labelVisibilityMode="labeled"/>
